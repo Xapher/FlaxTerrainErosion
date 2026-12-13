@@ -1,0 +1,20 @@
+{
+  "Name": "GameEditorTarget",
+  "Platform": "Windows",
+  "Architecture": "x64",
+  "Configuration": "Release",
+  "VersionControlInfo": "1.0+main+2970ca55d20c9302ae88746f44079f813922da55",
+  "HotReloadPostfix": ".HotReload.3",
+  "BinaryModules": [
+    {
+      "Name": "Game",
+      "ManagedPath": "$(ProjectPath)/Binaries/GameEditorTarget/Windows/x64/Release/Game.CSharp.dll"
+    }
+  ],
+  "References": [
+    {
+      "ProjectPath": "$(EnginePath)/Flax.flaxproj",
+      "Path": "$(EnginePath)/Binaries/Editor/Win64/Release/FlaxEditor.Build.json"
+    }
+  ]
+}

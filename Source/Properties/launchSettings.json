@@ -1,0 +1,11 @@
+﻿{
+  "profiles": {
+    "Game": {
+      "commandName": "Executable",
+      "workingDirectory": "G:/Github/FlaxTerrainErosion",
+      "executablePath": "D:/FlaxEngine/Flax-1-13-7014/Binaries/Editor/Win64/$(FlaxConfiguration)/FlaxEditor.exe",
+      "commandLineArgs": "-project=\"G:/Github/FlaxTerrainErosion\"",
+      "nativeDebugging": false
+    }
+  }
+}

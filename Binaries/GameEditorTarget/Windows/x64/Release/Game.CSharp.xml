@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Game.CSharp</name>
+    </assembly>
+    <members>
+        <member name="T:TerrainErosion.TerrainEroder">
+            <summary>
+            TerrainEroder Script.
+            </summary>
+        </member>
+    </members>
+</doc>
