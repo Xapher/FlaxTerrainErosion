@@ -163,7 +163,7 @@ public class TerrainEroder : Script
 
     int ChunkStride = 0;
     Int2 PatchCoord;
-    float[] HeightMap;
+    float[] HeightMap, OriginalHeightMap;
     bool SinglePatch = false;
 
     void SetupTerrain()
@@ -189,11 +189,13 @@ public class TerrainEroder : Script
     {
         if(Self.PatchesCount == 1) {
             HeightMap = new float[Self.HeightmapSize * Self.HeightmapSize];
+            OriginalHeightMap = new float[Self.HeightmapSize * Self.HeightmapSize];
             Self.GetPatchCoord(0, out PatchCoord);
             Self.GetPatch(0).ExtractCollisionGeometry(out CollisionGeom, out IndexBuffer);
             for (int i = 0; i < CollisionGeom.Length; i++)
             {
                 HeightMap[i] = CollisionGeom[i].Y - (float)Self.Position.Y;
+                OriginalHeightMap[i] = HeightMap[i];
             }
             SinglePatch = true;
             Ready = true;
@@ -215,6 +217,7 @@ public class TerrainEroder : Script
             HeightMapWidth = stride * PatchesSize.X + 1;
             HeightMapHeight = stride * PatchesSize.Y + 1;
             HeightMap = new float[HeightMapWidth * HeightMapHeight];
+            OriginalHeightMap = new float[HeightMapWidth * HeightMapHeight];
             PatchHeightmaps.Clear();
 
             for (int gx = 0; gx < PatchesSize.X; gx++)
@@ -235,6 +238,7 @@ public class TerrainEroder : Script
                     for (int row = 0; row < size; row++)
                     {
                         Array.Copy(singlePatchHM, row * size, HeightMap, (startY + row) * HeightMapWidth + startX, size);
+                        Array.Copy(singlePatchHM, row * size, OriginalHeightMap, (startY + row) * HeightMapWidth + startX, size);
                     }
 
                     PatchHeightmaps[PatchCoord] = singlePatchHM;
@@ -393,7 +397,50 @@ public class TerrainEroder : Script
 
 
 
+    [Button]
+    void RestoreOriginalTerrain()
+    {
+        if (OriginalHeightMap is not null) {
+            if (SinglePatch)
+            {
+                Self.SetupPatchHeightMap(ref PatchCoord, OriginalHeightMap, null, false);
+            }
+            else
+            {
+                int size = Self.HeightmapSize;
+                int stride = size - 1;
 
+                for (int gx = 0; gx < PatchesSize.X; gx++)
+                {
+                    int startX = gx * stride;
+
+                    for (int gy = 0; gy < PatchesSize.Y; gy++)
+                    {
+                        int startY = gy * stride;
+                        PatchCoord.X = gx;
+                        PatchCoord.Y = gy;
+
+                        if (!PatchHeightmaps.TryGetValue(PatchCoord, out float[] patchHeights) || patchHeights.Length != size * size)
+                        {
+                            patchHeights = new float[size * size];
+                        }
+
+                        for (int row = 0; row < size; row++)
+                        {
+                            Array.Copy(
+                                OriginalHeightMap, (startY + row) * HeightMapWidth + startX,
+                                patchHeights, row * size,
+                                size);
+                        }
+
+                        Self.SetupPatchHeightMap(ref PatchCoord, patchHeights, null, false);
+                        PatchHeightmaps[PatchCoord] = patchHeights;
+                    }
+                }
+            }
+            Editor.Instance.Scene.MarkSceneEdited(Level.GetScene(0));
+        }
+    }
 
 
 
