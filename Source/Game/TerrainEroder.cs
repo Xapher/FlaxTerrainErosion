@@ -14,7 +14,10 @@ public class TerrainEroder : Script
 {
 
 
-
+    public override void OnStart()
+    {
+        SmoothTerrain();
+    }
 
 
     [Header("Erosion Settings"), Serialize, ShowInEditor]
@@ -169,9 +172,26 @@ public class TerrainEroder : Script
     void SetupTerrain()
     {
         Self = Actor as Terrain;
-        HeightMapWidth = Self.HeightmapSize;
-        HeightMapHeight = Self.HeightmapSize;
-        ChunkStride = Self.HeightmapSize / Self.ChunkSize;
+
+
+        PatchesSize = Int2.Zero;
+        for (int i = 0; i < Self.PatchesCount; i++)
+        {
+            Self.GetPatchCoord(i, out PatchCoord);
+            PatchesSize.X = Mathf.Max(PatchesSize.X, PatchCoord.X);
+            PatchesSize.Y = Mathf.Max(PatchesSize.Y, PatchCoord.Y);
+        }
+        PatchesSize.X += 1;
+        PatchesSize.Y += 1;
+        //heightmap size is based off of chunk size * 4 * size
+        //* 4 because each patch is made of 4x4 chunks
+        ChunkStride = Self.ChunkSize * 4 + 1;
+        HeightMapWidth = ChunkStride * PatchesSize.X;
+        HeightMapHeight = ChunkStride * PatchesSize.Y;
+        
+        Debug.Log("HeightMap: " + HeightMapWidth * HeightMapWidth);
+        Debug.Log("ChunkStride: " + ChunkStride);
+        Debug.Log("ChunkSize: " + Self.ChunkSize);
         ConvertToHeightMap();
     }
 
@@ -202,20 +222,7 @@ public class TerrainEroder : Script
         }
         else
         {
-            PatchesSize = Int2.Zero;
-            for (int i = 0; i < Self.PatchesCount; i++)
-            {
-                Self.GetPatchCoord(i, out PatchCoord);
-                PatchesSize.X = Mathf.Max(PatchesSize.X, PatchCoord.X);
-                PatchesSize.Y = Mathf.Max(PatchesSize.Y, PatchCoord.Y);
-            }
-            PatchesSize.X += 1;
-            PatchesSize.Y += 1;
-
-            int size = Self.HeightmapSize;
-            int stride = size - 1;                         // patches overlap by one vertex
-            HeightMapWidth = stride * PatchesSize.X + 1;
-            HeightMapHeight = stride * PatchesSize.Y + 1;
+            int size = ChunkStride;
             HeightMap = new float[HeightMapWidth * HeightMapHeight];
             OriginalHeightMap = new float[HeightMapWidth * HeightMapHeight];
             PatchHeightmaps.Clear();
@@ -233,8 +240,8 @@ public class TerrainEroder : Script
                     for (int i = 0; i < CollisionGeom.Length; i++)
                         singlePatchHM[i] = CollisionGeom[i].Y - (float)Self.Position.Y;
 
-                    int startX = gx * stride;
-                    int startY = gy * stride;
+                    int startX = gx * size;
+                    int startY = gy * size;
                     for (int row = 0; row < size; row++)
                     {
                         Array.Copy(singlePatchHM, row * size, HeightMap, (startY + row) * HeightMapWidth + startX, size);
@@ -292,36 +299,7 @@ public class TerrainEroder : Script
         }
         else
         {
-            int size = Self.HeightmapSize;
-            int stride = size - 1;
-
-            for (int gx = 0; gx < PatchesSize.X; gx++)
-            {
-                int startX = gx * stride;
-
-                for (int gy = 0; gy < PatchesSize.Y; gy++)
-                {
-                    int startY = gy * stride;
-                    PatchCoord.X = gx;
-                    PatchCoord.Y = gy;
-
-                    if (!PatchHeightmaps.TryGetValue(PatchCoord, out float[] patchHeights) || patchHeights.Length != size * size)
-                    {
-                        patchHeights = new float[size * size];
-                    }
-
-                    for (int row = 0; row < size; row++)
-                    {
-                        Array.Copy(
-                            HeightMap, (startY + row) * HeightMapWidth + startX,
-                            patchHeights, row * size,
-                            size);
-                    }
-
-                    Self.SetupPatchHeightMap(ref PatchCoord, patchHeights, null, false);
-                    PatchHeightmaps[PatchCoord] = patchHeights;
-                }
-            }
+            ApplyMultiPatchHeight();
         }
         Editor.Instance.Scene.MarkSceneEdited(Level.GetScene(0));
     }
@@ -360,36 +338,7 @@ public class TerrainEroder : Script
         }
         else
         {
-            int size = Self.HeightmapSize;
-            int stride = size - 1;
-
-            for (int gx = 0; gx < PatchesSize.X; gx++)
-            {
-                int startX = gx * stride;
-
-                for (int gy = 0; gy < PatchesSize.Y; gy++)
-                {
-                    int startY = gy * stride;
-                    PatchCoord.X = gx;
-                    PatchCoord.Y = gy;
-
-                    if (!PatchHeightmaps.TryGetValue(PatchCoord, out float[] patchHeights) || patchHeights.Length != size * size)
-                    {
-                        patchHeights = new float[size * size];
-                    }
-
-                    for (int row = 0; row < size; row++)
-                    {
-                        Array.Copy(
-                            HeightMap, (startY + row) * HeightMapWidth + startX,
-                            patchHeights, row * size,
-                            size);
-                    }
-
-                    Self.SetupPatchHeightMap(ref PatchCoord, patchHeights, null, false);
-                    PatchHeightmaps[PatchCoord] = patchHeights;
-                }
-            }
+            ApplyMultiPatchHeight();
         }
         Editor.Instance.Scene.MarkSceneEdited(Level.GetScene(0));
     }
@@ -407,36 +356,7 @@ public class TerrainEroder : Script
             }
             else
             {
-                int size = Self.HeightmapSize;
-                int stride = size - 1;
-
-                for (int gx = 0; gx < PatchesSize.X; gx++)
-                {
-                    int startX = gx * stride;
-
-                    for (int gy = 0; gy < PatchesSize.Y; gy++)
-                    {
-                        int startY = gy * stride;
-                        PatchCoord.X = gx;
-                        PatchCoord.Y = gy;
-
-                        if (!PatchHeightmaps.TryGetValue(PatchCoord, out float[] patchHeights) || patchHeights.Length != size * size)
-                        {
-                            patchHeights = new float[size * size];
-                        }
-
-                        for (int row = 0; row < size; row++)
-                        {
-                            Array.Copy(
-                                OriginalHeightMap, (startY + row) * HeightMapWidth + startX,
-                                patchHeights, row * size,
-                                size);
-                        }
-
-                        Self.SetupPatchHeightMap(ref PatchCoord, patchHeights, null, false);
-                        PatchHeightmaps[PatchCoord] = patchHeights;
-                    }
-                }
+                ApplyMultiPatchOriginalHeight();
             }
             Editor.Instance.Scene.MarkSceneEdited(Level.GetScene(0));
         }
@@ -448,11 +368,71 @@ public class TerrainEroder : Script
 
 
 
+    void ApplyMultiPatchHeight() {
+        int stride = ChunkStride - 1;
+        for (int gx = 0; gx < PatchesSize.X; gx++)
+        {
+            int startX = gx * stride;
+
+            for (int gy = 0; gy < PatchesSize.Y; gy++)
+            {
+                int startY = gy * stride;
+                PatchCoord.X = gx;
+                PatchCoord.Y = gy;
+
+                if (!PatchHeightmaps.TryGetValue(PatchCoord, out float[] patchHeights) || patchHeights.Length != ChunkStride * ChunkStride)
+                {
+                    patchHeights = new float[ChunkStride * ChunkStride];
+                }
+
+                for (int row = 0; row < ChunkStride; row++)
+                {
+                    Array.Copy(
+                        HeightMap, (startY + row) * HeightMapWidth + startX,
+                        patchHeights, row * ChunkStride,
+                        ChunkStride);
+                }
+
+                Self.SetupPatchHeightMap(ref PatchCoord, patchHeights, null, false);
+                PatchHeightmaps[PatchCoord] = patchHeights;
+            }
+        }
+    }
 
 
 
+    void ApplyMultiPatchOriginalHeight()
+    {
+        int stride = ChunkStride - 1;
 
+        for (int gx = 0; gx < PatchesSize.X; gx++)
+        {
+            int startX = gx * stride;
 
+            for (int gy = 0; gy < PatchesSize.Y; gy++)
+            {
+                int startY = gy * stride;
+                PatchCoord.X = gx;
+                PatchCoord.Y = gy;
+
+                if (!PatchHeightmaps.TryGetValue(PatchCoord, out float[] patchHeights) || patchHeights.Length != ChunkStride * ChunkStride)
+                {
+                    patchHeights = new float[ChunkStride * ChunkStride];
+                }
+
+                for (int row = 0; row < ChunkStride; row++)
+                {
+                    Array.Copy(
+                        OriginalHeightMap, (startY + row) * HeightMapWidth + startX,
+                        patchHeights, row * ChunkStride,
+                        ChunkStride);
+                }
+
+                Self.SetupPatchHeightMap(ref PatchCoord, patchHeights, null, false);
+                PatchHeightmaps[PatchCoord] = patchHeights;
+            }
+        }
+    }
 
 
     #region Compute Stuff
@@ -561,3 +541,4 @@ public class TerrainEroder : Script
         }
     }
 }
+

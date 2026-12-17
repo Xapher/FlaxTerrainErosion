@@ -3,8 +3,8 @@
   "Platform": "Windows",
   "Architecture": "x64",
   "Configuration": "Release",
-  "VersionControlInfo": "1.0+main+7c433552f5c782fa2a52ad16dd352cc8e4801c10",
-  "HotReloadPostfix": ".HotReload.1",
+  "VersionControlInfo": "1.0+main+1d33bed4d42283749ede36b2a991a9c1e60ead8f",
+  "HotReloadPostfix": ".HotReload.18",
   "BinaryModules": [
     {
       "Name": "Game",
